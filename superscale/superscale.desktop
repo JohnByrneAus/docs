@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=SuperScale
+GenericName=AI Video Upscaler
+Comment=Upscale clips and images with Real-ESRGAN for use in Kdenlive
+Exec=superscale %F
+Icon=video-x-generic
+Terminal=false
+Categories=AudioVideo;Video;AudioVideoEditing;
+MimeType=video/mp4;video/quicktime;video/x-matroska;video/webm;video/x-msvideo;image/png;image/jpeg;image/webp;
+StartupWMClass=superscale

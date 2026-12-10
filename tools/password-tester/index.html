@@ -256,17 +256,21 @@ function pool(pw) {
   return p;
 }
 
+// zxcvbn prices unmatched characters at 10 options each; price them by the character types they actually use.
+function priced(z) { return z.sequence.filter(m => m.pattern === 'bruteforce').reduce((g, m) => g * Math.pow(Math.max(1, pool(m.token) / 10), m.token.length), z.guesses); }
+function coverage(z, len) { return len ? z.sequence.filter(m => m.pattern !== 'bruteforce').reduce((a, m) => a + m.token.length, 0) / len : 0; }
+
 // Word + digits + symbols templates, including years the 2017 dictionaries miss.
 function templateGuesses(pw, inputs) {
   const runs = pw.match(/[A-Za-z]+|[0-9]+|[^A-Za-z0-9]+/g) || [];
   if (runs.length < 2 || runs.length > 4) return Infinity;
   let g = 10;
   for (const r of runs) {
-    if (/^[A-Za-z]+$/.test(r)) { if (r.length < 3) return Infinity; g *= zxcvbn(r, inputs).guesses; }
+    if (/^[A-Za-z]+$/.test(r)) { if (r.length < 3) return Infinity; g *= priced(zxcvbn(r, inputs)); }
     else if (/^[0-9]+$/.test(r)) {
       const n = +r;
       const est = r.length === 4 && n >= 1900 && n <= 2039 ? 150 : r.length <= 2 ? 100 : Math.pow(10, r.length);
-      g *= Math.min(est, zxcvbn(r, inputs).guesses);
+      g *= Math.min(est, priced(zxcvbn(r, inputs)));
     } else g *= Math.pow(r.length <= 2 ? 12 : 33, r.length);
   }
   return g;
@@ -274,14 +278,14 @@ function templateGuesses(pw, inputs) {
 
 function analyse(pw, inputs) {
   const z = zxcvbn(pw.slice(0, 100), inputs);
-  const covered = z.sequence.filter(m => m.pattern !== 'bruteforce').reduce((a, m) => a + m.token.length, 0);
-  const human = pw.length ? covered / Math.min(pw.length, 100) : 0;
+  const human = coverage(z, Math.min(pw.length, 100));
   const tmpl = templateGuesses(pw, inputs);
-  // zxcvbn prices unmatched characters at 10 options each; price them by the character types they actually use.
-  const zAdj = z.sequence.filter(m => m.pattern === 'bruteforce').reduce((g, m) => g * Math.pow(Math.max(1, pool(m.token) / 10), m.token.length), z.guesses);
+  const zAdj = priced(z);
   // Words joined by spaces, dashes, dots or underscores: guess the words, then the separator.
   const joined = pw.replace(/[\s\-_.]+/g, '');
-  const sep = joined !== pw && joined.length >= 4 && /[A-Za-z]{3}/.test(joined) ? zxcvbn(joined.slice(0, 100), inputs).guesses * 5 : Infinity;
+  // Only counts when the joined text is mostly real words; random characters around a dash are not a passphrase.
+  const zj = joined !== pw && joined.length >= 4 ? zxcvbn(joined.slice(0, 100), inputs) : null;
+  const sep = zj && coverage(zj, Math.min(joined.length, 100)) >= A.ai.humanPatternThreshold ? priced(zj) * 5 : Infinity;
   const pattern = Math.min(zAdj, tmpl, sep);
   const isHuman = human >= A.ai.humanPatternThreshold || tmpl < zAdj || sep < zAdj;
   const ai = isHuman ? Math.max(1, pattern / A.ai.humanPatternSpeedup) : pattern;

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="connect-src 'none'; form-action 'none'">
 <title>AI password crack-time tester</title>
-<meta name="claude:search" content="A password strength tester that estimates how long GPU rigs and AI-assisted guessing models would take to crack a password. Type a password and see the crack time on a long logarithmic scale for five attack scenarios, the patterns that make it guessable, and specific tips. Analysis runs only in the browser; nothing is sent or stored. Similar to a password strength meter or crack-time calculator.">
+<meta name="claude:search" content="A password strength tester that estimates how long GPU rigs and AI-assisted guessing models would take to crack a password. Type a password and see the crack time on a long logarithmic scale for five attack scenarios, a plain-words verdict on what is wrong with it or why it is strong, the patterns that make it guessable, and specific tips. Analysis runs only in the browser; nothing is sent or stored. Similar to a password strength meter or crack-time calculator.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
@@ -44,6 +44,8 @@ button:active{transform:translateY(1px)}
 .big{font-size:clamp(40px,6.5vw,76px);font-weight:700;line-height:1;letter-spacing:-.03em;margin:4px 0 8px;font-variant-numeric:tabular-nums}
 .verdict{display:inline-block;font-weight:700;padding:3px 10px;border-radius:999px;background:var(--ink);color:var(--bg);font-size:15px}
 .against{color:var(--mute);margin-top:8px;font-size:15px}
+.explain{margin:14px 0 0;max-width:52ch;font-size:16px}
+.explain b{font-weight:700}
 .scale{margin-top:clamp(24px,3vw,36px);background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px clamp(12px,2vw,24px) 10px}
 .axis,.lanes{position:relative;margin-left:var(--lab)}
 .scale{--lab:250px}
@@ -120,6 +122,7 @@ footer{font-size:14px;color:var(--mute)}
 <div class="big" id="big">Loading…</div>
 <span class="verdict" id="verdict">Loading pattern dictionaries</span>
 <div class="against" id="against"></div>
+<p class="explain" id="explain"></p>
 </div>
 </div>
 
@@ -298,6 +301,36 @@ function analyse(pw, inputs) {
   return {z, zAdj, sep, human, tmpl, pattern, isHuman, ai, brute, guesses, route};
 }
 
+const andList = a => a.length < 2 ? (a[0] || '') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
+// Plain-words verdict: what is wrong with the password, or why it is good.
+function explainFor(pw, r, secs) {
+  const seq = r.z.sequence, has = f => seq.some(f), L = pw.length;
+  const rig = scen.find(x => x.id === 'fast12'), dc = scen.find(x => x.id === 'dc');
+  const when = t => { const f = fmtTime(t).toLowerCase(); return f === 'instantly' ? 'instantly' : f.startsWith('longer') ? 'more than the age of the universe' : 'in ' + f; };
+  const rigT = when(r.guesses / rig.rate), dcT = when(r.guesses / dc.rate);
+  const kinds = [/[a-z]/, /[A-Z]/, /[0-9]/, /[^A-Za-z0-9]/].filter(x => x.test(pw)).length;
+  if (seq.length === 1 && seq[0].dictionary_name === 'passwords')
+    return `<b>What’s wrong:</b> this is one of the most-used passwords in the world (number ${seq[0].rank.toLocaleString('en')} on leaked lists). Attackers try those lists first, so it falls within the first few guesses however well the site stores it.`;
+  if (has(m => m.dictionary_name === 'user_inputs'))
+    return `<b>What’s wrong:</b> it’s built from details about you. AI tools that are fed someone’s name, birthday or pet guess passwords like this within a hundred tries, before any GPU is needed.`;
+  if (r.isHuman) {
+    const parts = [];
+    if (r.sep < r.zAdj) parts.push('common words joined together');
+    else if (seq.filter(m => m.pattern === 'dictionary').length > 1) parts.push('common words strung together');
+    else if (has(m => m.pattern === 'dictionary')) parts.push(has(m => m.dictionary_name === 'passwords') ? 'a word from leaked-password lists' : has(m => /names|surnames/.test(m.dictionary_name || '')) ? 'a common name' : 'an ordinary word');
+    if (has(m => m.pattern === 'date' || m.pattern === 'regex') || /(19|20)\d\d/.test(pw)) parts.push('a year');
+    if (has(m => ['spatial', 'sequence', 'repeat'].includes(m.pattern))) parts.push('a keyboard pattern or run');
+    if (has(m => m.l33t)) parts.push('letter-to-symbol swaps');
+    if (r.tmpl < r.zAdj && /[^A-Za-z0-9]$/.test(pw)) parts.push('a symbol tacked on the end');
+    const recipe = parts.length ? andList(parts) : 'predictable human patterns';
+    if (secs < 100 * YEAR) return `<b>What’s wrong:</b> it’s made of ${recipe}. That’s the recipe people use most, so cracking tools and AI models trained on leaked passwords try it early. ${/[A-Z0-9]|[^A-Za-z0-9\s]/.test(pw) ? 'The capitals, numbers and symbols add far less than they seem to' : 'Length alone doesn’t save it when the pieces are predictable'}: a 12-GPU rig gets there ${rigT}.`;
+    return `<b>Good, with a catch:</b> it holds up mostly through its length (${L} characters), but it’s made of ${recipe}, which AI models learn to predict. Swapping the predictable parts for random characters or uncommon random words would make it far stronger for the same effort.`;
+  }
+  if (secs < YEAR) return `<b>What’s wrong:</b> nothing predictable, which is good, but at ${L} characters it’s simply too short. There are few enough combinations that a 12-GPU rig can try every one ${rigT}. Add length: each extra random character multiplies the work about ${pool(pw)} times.`;
+  if (secs < 1e6 * YEAR) return `<b>Decent:</b> there are no words or patterns for an AI model to exploit, so attackers must try combinations one by one. That holds against today’s criminal rigs, but at ${L} characters a data-centre-scale attack of 10,000 GPUs would finish ${dcT}. Going to 16 or more random characters puts it out of reach for good.`;
+  return `<b>Why it’s so good:</b> it’s ${L} characters drawn from ${kinds} kinds of character, with no words, names, dates or keyboard patterns for an AI model to predict. Attackers are left trying combinations one by one, about ${fmtGuesses(r.guesses)} of them, and even 10,000 GPUs would need ${fmtTime(r.guesses / dc.rate).toLowerCase().replace('longer than the universe’s age', 'longer than the age of the universe')}. Keep it unique to one site and stored in a password manager.`;
+}
+
 function mask(t) { return shown ? esc(t) : '•'.repeat(Math.min(t.length, 12)); }
 
 function reasonsFor(pw, r) {
@@ -354,7 +387,7 @@ function render() {
   }).join(''));
   const s = scen.find(x => x.id === sel);
   if (!r) {
-    $('big').textContent = '—'; $('verdict').textContent = 'Type a password'; $('against').textContent = '';
+    $('big').textContent = '—'; $('verdict').textContent = 'Type a password'; $('against').textContent = ''; $('explain').innerHTML = '';
     $('stats').innerHTML = ''; $('reasons').innerHTML = '<li>Type a password above to see what makes it guessable.</li>'; $('tips').innerHTML = '';
     return;
   }
@@ -362,6 +395,7 @@ function render() {
   $('big').textContent = fmtTime(secs);
   $('verdict').textContent = verdictFor(secs);
   $('against').textContent = `${s.label}, via ${r.route}.`;
+  $('explain').innerHTML = explainFor(pw, r, secs);
   $('stats').innerHTML = [['Guesses needed', fmtGuesses(r.guesses)], ['Strength', Math.round(Math.log2(r.guesses)) + ' bits'], ['Character pool', pool(pw) + ' options'], ['Human pattern', Math.round(r.human * 100) + '%']]
     .map(([k, v]) => `<div class="stat"><span>${k}</span><b>${v}</b></div>`).join('');
   $('reasons').innerHTML = reasonsFor(pw, r).map(x => `<li>${x}</li>`).join('');

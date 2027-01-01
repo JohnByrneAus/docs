@@ -177,7 +177,7 @@ footer{font-size:14px;color:var(--mute)}
      ===================================================================== -->
 <script id="assumptions" type="application/json">
 {
-  "updated": "2026-12-10",
+  "updated": "2027-01-01",
   "gpu": "NVIDIA GeForce RTX 5090",
   "perGpu": {
     "ntlm": 340.1e9,
@@ -188,7 +188,7 @@ footer{font-size:14px;color:var(--mute)}
   },
   "scenarios": [
     {"id": "online", "label": "Online login guessing", "what": "Guessing at a live sign-in page with no stolen data, about 10 tries a second before rate limits bite", "rate": 10, "src": "zxcvbn"},
-    {"id": "bcrypt12", "label": "Well-hashed leak, 12 GPUs", "what": "A stolen database using bcrypt cost 10, cracked on 12× RTX 5090 (the Hive Systems 2025 rig)", "gpus": 12, "hash": "bcrypt_cost5", "costFactor": 0.03125, "src": "hive"},
+    {"id": "bcrypt12", "label": "Well-hashed leak, 16 GPUs", "what": "A stolen database using bcrypt cost 10, cracked on 16× RTX 5090 (the Hive Systems 2026 rented fleet)", "gpus": 16, "hash": "bcrypt_cost5", "costFactor": 0.03125, "src": "hive"},
     {"id": "fast1", "label": "Fast-hash leak, 1 GPU", "what": "A stolen database using a fast, unsalted hash (NTLM, as Windows uses), cracked on one RTX 5090", "gpus": 1, "hash": "ntlm", "src": "chick3nman"},
     {"id": "fast12", "label": "Fast-hash leak, 12 GPUs", "what": "The same fast hash on a 12× RTX 5090 rig, within reach of a serious criminal group", "gpus": 12, "hash": "ntlm", "src": "chick3nman", "headline": true},
     {"id": "dc", "label": "Data-centre scale, 10,000 GPUs", "what": "A fast hash on 10,000 RTX 5090-class GPUs, roughly the size of an AI training cluster (H100/H200 are slower at this than an RTX 5090)", "gpus": 10000, "hash": "ntlm", "src": "toms"}
@@ -196,15 +196,16 @@ footer{font-size:14px;color:var(--mute)}
   "ai": {
     "humanPatternSpeedup": 5,
     "humanPatternThreshold": 0.5,
-    "note": "Modelling assumption, not a measurement: when at least half of the password matches human patterns, AI-assisted guessing is assumed to need 5× fewer guesses than the pattern model. In the MAYA 2025 benchmark the LSTM model FLA guessed about 49% of a test set versus 38% for PCFG, and combining models added about 7 points; PassLLM (USENIX Security 2025) cracked 12.5–31.6% of users within 100 guesses when given their personal information."
+    "note": "Modelling assumption, not a measurement: when at least half of the password matches human patterns, AI-assisted guessing is assumed to need 5× fewer guesses than the pattern model. In the MAYA 2025 benchmark the LSTM model FLA guessed about 49% of a test set versus 38% for PCFG, and combining models added about 7 points; PassGPT+ (2026) matched 22.5% of a RockYou test set within 10^8 guesses versus 19.4% for PassGPT; PassLLM (USENIX Security 2025) cracked 12.5–31.6% of users within 100 guesses when given their personal information."
   },
   "sources": {
     "chick3nman": {"title": "RTX 5090 hashcat v6.2.6-851 benchmark, driver 570.86.10 (Chick3nman, Feb 2025)", "url": "https://gist.github.com/Chick3nman/09bac0775e6393468c2925c1e1363d5c"},
-    "hive": {"title": "Hive Systems password table 2025: 12× RTX 5090 against bcrypt cost 10", "url": "https://www.hivesystems.com/blog/are-your-passwords-in-the-green-2025"},
+    "hive": {"title": "Hive Systems password table 2026 (July 2026): 16× RTX 5090 against bcrypt cost 10, 138,675 H/s measured", "url": "https://www.hivesystems.com/passwords"},
     "toms": {"title": "Tom's Hardware: RTX 5090 outperforms H200 and MI300X at password cracking", "url": "https://www.tomshardware.com/pc-components/gpus/tests-show-usd30-000-ai-gpus-are-terrible-password-crackers-h200-and-mi300x-outperformed-by-rtx-5090"},
     "zxcvbn": {"title": "zxcvbn: realistic password strength estimation (Wheeler, USENIX Security 2016)", "url": "https://www.usenix.org/conference/usenixsecurity16/technical-sessions/presentation/wheeler"},
     "maya": {"title": "MAYA: a unified benchmark for generative password guessing (2025)", "url": "https://arxiv.org/abs/2504.16651"},
     "passllm": {"title": "Password Guessing Using Large Language Models, PassLLM (USENIX Security 2025)", "url": "https://www.usenix.org/node/309663"},
+    "passgptplus": {"title": "PassGPT+: leveraging linguistic priors for password modelling (Lehigh/SUTD, 2026)", "url": "https://arxiv.org/abs/2609.39880"},
     "llmfail": {"title": "When Intelligence Fails: why general-purpose LLMs struggle with password cracking (2025)", "url": "https://arxiv.org/abs/2510.17884"}
   }
 }
